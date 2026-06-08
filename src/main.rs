@@ -1,5 +1,6 @@
 // use std::io
 
+use std::collections::VecDeque;
 #[derive(Debug)]
 struct Memory{
     content: String
@@ -17,7 +18,8 @@ struct Tree<T> where T: Clone{
 
 }
 
-impl<T: std::clone::Clone> Tree<T>{
+// Struct Node<T>;
+impl<T: std::clone::Clone + std::fmt::Display> Tree<T>{
     fn new(val: T) -> Self{
         Self{
             val: val,
@@ -26,12 +28,15 @@ impl<T: std::clone::Clone> Tree<T>{
             rightnode: None
         }
     }
+
     // insert a document between the two ids.
     // requires that the two be next to each other
     fn insert(&mut self, id1: u32, id2: u32, doc: T, newid: u32){
-        let root; 
+        let mut nodes : Vec<Box<Tree<T>>> = vec![Box::new((*self).clone())];
         loop{
-            if *root == id1 {
+            if nodes.len() == 0 {break;}
+            let node = nodes.pop().unwrap();
+            if node.id == id1 {
                 if let Some(leftnode) = &self.leftnode && leftnode.id == id2 {
                     // insert on left
                     let left = self.leftnode.as_ref().unwrap().clone();
@@ -50,19 +55,52 @@ impl<T: std::clone::Clone> Tree<T>{
                         rightnode: Some(right),
                         leftnode: None
                     }))
-                }
+                    }
+                    
                 }
             } else {
-                
+                if let Some(left) = node.leftnode {
+                    nodes.push(left)
+                } 
+                if let Some(right) = node.rightnode {
+                    nodes.push(right)
+                }
             }
 
         }// loop
-
-        
     }// insert
 
     fn print(&self){
-        for 
+        //root:     x
+        let mut depth = 0;
+        let mut nodes_deque: VecDeque<Box<Tree<T>>> = VecDeque::new(); //tree nodes
+
+        nodes_deque.push_back(Box::new(self.clone()));
+        while !nodes_deque.is_empty(){
+            let current_node = nodes_deque.pop_front().unwrap();
+
+            //print the current val
+            println!("val: {}", (*current_node).val);
+            //push in childs
+            if let Some(leftnode) = current_node.leftnode{
+                println!("leftnode: {}", (*leftnode).val);
+                nodes_deque.push_back(leftnode);
+            } else {
+                println!("leftnode: None")
+            }
+            if let Some(rightnode) = current_node.rightnode{
+                println!("rightnode: {}", (*rightnode).val);
+                nodes_deque.push_back(rightnode);
+            } else {
+                println!("rightnode: None")
+            }
+
+
+            depth += 1;
+            println!("dept = {}", depth);
+
+
+        }
 
     }
 }
@@ -103,6 +141,19 @@ fn main() {
     // llm agent
     println!("Hello, world!");
     let ag = create_agent();
-    let tree = Tree::new(2);
-    ag.print()
+    let _tree : Tree<i32> = Tree{
+        val: 0i32,
+        id: 0,
+        leftnode: Some(Box::new(Tree{
+            val: 2i32,
+            id: 1,
+            leftnode: None,
+            rightnode: None
+        })),
+        rightnode: None
+    };
+    // println!("{}", _tree.val);
+    _tree.print();
+
+    ag.print();
 }
