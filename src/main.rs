@@ -1,114 +1,106 @@
 // use std::io
 
-use std::collections::VecDeque;
-#[derive(Debug)]
+use std::array;
+mod tree;
+
+
+
+pub use tree::Tree;
+// #[derive(Debug)]
 struct Memory{
-    content: String
+    content: String,
+    thought_tree: Tree<ThoughtNode>
 }
+
+#[derive(Debug, Clone)]
+pub struct Generator{
+    model: String,
+}
+
 struct Agent{
-    name : String,
-    mem: Memory
+    name : String, 
+    mem: Memory,
+    generators: Vec<Generator>, // inner core for the agent, use rig::modelList
+    role: String // the role of the agent.
 }
-#[derive(Clone)]
-struct Tree<T> where T: Clone{
-    val: T,
+
+//the environment for ground truth finding
+#[derive(Debug, Clone)]
+struct Environment{
+    changable: bool, //if the environment is changable
+    spec: String, //the spec for how to operate
+}
+
+// the model invocation, a pure generation cycle
+#[derive(Debug, Clone)]
+enum Invocation{
+    Question {model: String, Context: Vec<u32>, question: String},
+    Thinking {model: String, env: Environment, Context: Vec<u32>, thought: String},
+    Reflection {model: String, Context: Vec<u32>, decision: String}
+}
+
+impl Invocation{
+    fn invoke(){
+
+    }
+}
+#[derive(Debug, Clone)]
+enum ThoughtNodeStatus{
+    Complete{result: Option<String>},
+    Ongoing{current_invocation: Invocation},
+    Error{err_msg: String},
+}
+// base node in the "brain"
+#[derive(Debug, Clone)]
+struct ThoughtNode{
+    invocation: Invocation,
+    status: ThoughtNodeStatus,
     id: u32,
-    leftnode: Option<Box<Tree<T>>>,
-    rightnode: Option<Box<Tree<T>>>
-
+}
+// Thoughtnode display method
+impl std::fmt::Display for ThoughtNode{
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result{
+        let (invocation_type, context) = match &self.invocation{
+            Invocation::Question { model: _, Context: _context, .. } => ("Question".to_string(), _context.clone()),
+            Invocation::Thinking { model: _, Context: _context, .. } => ("Thinking".to_string(), _context.clone()),
+            Invocation::Reflection { model: _, Context: _context, .. } => ("Reflection".to_string(), _context.clone())
+        };
+        let status = match self.status{
+            ThoughtNodeStatus::Complete{..} => "COMPLETE".to_string(),
+            ThoughtNodeStatus::Error{..} => "ERROR".to_string(),
+            ThoughtNodeStatus::Ongoing{..} => "ONGOING".to_string(),
+        };
+        write!(f, "invocation: {}, context: {:?}, id: {}, status: {}", invocation_type, context, self.id, status)
+    }
 }
 
-// Struct Node<T>;
-impl<T: std::clone::Clone + std::fmt::Display> Tree<T>{
-    fn new(val: T) -> Self{
+impl ThoughtNode {
+    fn new(question: &str) -> Self{
+        let invocation = Invocation::Question { model: "[model]".to_string(), Context: vec!(0), question: question.to_string() };
         Self{
-            val: val,
-            id: 0,
-            leftnode: None,
-            rightnode: None
+            invocation: invocation.clone(),
+            status: ThoughtNodeStatus::Ongoing{current_invocation: invocation},
+            id: 0
         }
-    }
-
-    // insert a document between the two ids.
-    // requires that the two be next to each other
-    fn insert(&mut self, id1: u32, id2: u32, doc: T, newid: u32){
-        let mut nodes : Vec<Box<Tree<T>>> = vec![Box::new((*self).clone())];
-        loop{
-            if nodes.len() == 0 {break;}
-            let node = nodes.pop().unwrap();
-            if node.id == id1 {
-                if let Some(leftnode) = &self.leftnode && leftnode.id == id2 {
-                    // insert on left
-                    let left = self.leftnode.as_ref().unwrap().clone();
-                    self.leftnode = Some(Box::new(Tree{
-                        val: doc.clone(),
-                        id: newid,
-                        leftnode: Some(left),
-                        rightnode: None
-                    }))
-                } else {
-                    if let Some(rightnode) = &self.rightnode && rightnode.id == id2 {
-                    let right = self.rightnode.as_ref().unwrap().clone();
-                    self.rightnode = Some(Box::new(Tree{
-                        val: doc.clone(),
-                        id: newid,
-                        rightnode: Some(right),
-                        leftnode: None
-                    }))
-                    }
-                    
-                }
-            } else {
-                if let Some(left) = node.leftnode {
-                    nodes.push(left)
-                } 
-                if let Some(right) = node.rightnode {
-                    nodes.push(right)
-                }
-            }
-
-        }// loop
-    }// insert
-
-    fn print(&self){
-        //root:     x
-        let mut depth = 0;
-        let mut nodes_deque: VecDeque<Box<Tree<T>>> = VecDeque::new(); //tree nodes
-
-        nodes_deque.push_back(Box::new(self.clone()));
-        while !nodes_deque.is_empty(){
-            let current_node = nodes_deque.pop_front().unwrap();
-
-            //print the current val
-            println!("val: {}", (*current_node).val);
-            //push in childs
-            if let Some(leftnode) = current_node.leftnode{
-                println!("leftnode: {}", (*leftnode).val);
-                nodes_deque.push_back(leftnode);
-            } else {
-                println!("leftnode: None")
-            }
-            if let Some(rightnode) = current_node.rightnode{
-                println!("rightnode: {}", (*rightnode).val);
-                nodes_deque.push_back(rightnode);
-            } else {
-                println!("rightnode: None")
-            }
-
-
-            depth += 1;
-            println!("dept = {}", depth);
-
-
-        }
-
     }
 }
 
+
+// fn return_string() -> String{
+//     "abc".to_string()
+// }
+// async fn async_fun() -> String{
+//     return_string().await;
+//     "abc".to_string()
+
+// }
+
+//ToT memory structure
 impl Memory{
-    fn new(content: &str) -> Self{
+    fn new(content: &str, tn: &ThoughtNode) -> Self{
         Self{
-            content: content.to_string()
+            content: content.to_string(),
+            thought_tree: Tree::new(tn.clone())
         }
     }
     // fn from(filename: &str) -> Self{
@@ -117,43 +109,44 @@ impl Memory{
     //     }
     // }
     fn print(&self){
-        println!("{}", self.content)
+        println!("{}", self.content);
+        self.thought_tree.print();
     }
-    fn append_str(&mut self, _str: &str){
-        self.content.push_str(_str)
+    async fn append_str(&mut self, _str: &str) ->  Option<String>{
+        self.content.push_str(_str);
+        Some(self.content.clone())
+    }
+}
 
+
+impl Generator{
+    fn generate(&self, prompt: &str) -> &str{
+        return "Generation result"
     }
-    
 }
 
 impl Agent{
-    fn new(_s: &str) -> Self{
-        Self {name: _s.to_string(), mem: Memory::new("abc")}
-    }
+    fn new(_s: &str, role: &str) -> Self{
+        Self {  name: _s.to_string(), 
+                mem: Memory::new("abc", &ThoughtNode::new("what is the man")), 
+                generators: vec!(Generator{model: "[model]".to_string()}),
+                role: role.to_string()
+            }
+        }
     fn print(&self){
-        println!("name: {}, mem: {:?}", self.name, self.mem)
+        println!("name: {}, generators: {:?}, role: {}", self.name, self.generators, self.role);
+        println!("---- agent memory ----");
+        self.mem.print();
+        println!("---- agent memory ----");
     }
-}
-fn create_agent() -> Agent{
-    Agent::new("abc")
-}
+    //solve for a question
+    fn solve_for(question: &str){}
+    }
 fn main() {
     // llm agent
-    println!("Hello, world!");
-    let ag = create_agent();
-    let _tree : Tree<i32> = Tree{
-        val: 0i32,
-        id: 0,
-        leftnode: Some(Box::new(Tree{
-            val: 2i32,
-            id: 1,
-            leftnode: None,
-            rightnode: None
-        })),
-        rightnode: None
-    };
-    // println!("{}", _tree.val);
-    _tree.print();
-
+    let ag = Agent::new("abc", "code debugger");
+    let result = ag.generators[0].generate("question");
+    // let async_fun_ret = async_fun();
+    println!("result: {result}");
     ag.print();
 }
