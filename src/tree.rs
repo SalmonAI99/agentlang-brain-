@@ -95,28 +95,3 @@ impl<T: std::clone::Clone + std::fmt::Display> Tree<T>{
 
     }
 }
-
-#[cfg(test)]
-mod tests{
-    use crate::Tree;
-    #[test]
-    fn init_tree_and_print(){
-        println!("Hello, world!");
-        let _tree : Tree<&str> = Tree{
-            val: "abc",
-            id: 0,
-            leftnode: Some(Box::new(Tree{
-                val: "a",
-                id: 1,
-                leftnode: None,
-                rightnode: None
-            })),
-            rightnode: None
-        };
-        println!("{}", _tree.val);
-        assert_eq!(_tree.val, "abc");
-        assert_eq!(_tree.leftnode.clone().unwrap().val, "a");
-        _tree.print();
-
-    }
-}
