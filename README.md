@@ -1,0 +1,1 @@
+I want this Brain to be able to grow and shrink and develop on its own. 

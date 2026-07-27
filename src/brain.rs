@@ -5,6 +5,10 @@ use std::collections::HashMap;
 use crate::tn::Link;
 use crate::tn::ThoughtNode;
 // use crate::tn::TimeStamp;
+
+
+// centralized manager of thoughtnodes.
+// channel as command input.
 pub struct Brain {
     time_stamp: String,
     owner: String,
@@ -20,10 +24,10 @@ enum BrainChannelMSG {
     BrainCellGetMSG { id: u32, tx: mpsc::Sender<Arc<ThoughtNode>> },
     BrainCellAllocMSG { num: u32, tx: mpsc::Sender<Vec<u32>> },
     BrainCellNeighber {id: u32, hop: u32, tx: mpsc::Sender<Vec<Link>>}
-
 }
+
 impl Brain {
-    pub fn build(time_stamp: &str, owner: &str) -> Self{
+    pub fn build(time_stamp: &str, owner: &str) -> Self {
 
         println!("brain build called");
         let (tx, rx) = mpsc::channel::<BrainChannelMSG>();
@@ -77,8 +81,6 @@ impl Brain {
         let (tx, rx) = mpsc::channel::<Vec<Link>>();
         self.ch_tx.send(BrainChannelMSG::BrainCellNeighber {id, hop, tx}).unwrap();
         rx.recv().unwrap()
-
-
     }
 }
 

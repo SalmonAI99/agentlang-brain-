@@ -9,4 +9,9 @@ edition = "2024"
 name = "myfs"
 path = "src/myfs.rs"
 test = true
+[[bin]]
+name = "tot"
+path = "src/tot.rs"
+test = false
+
 

@@ -14,6 +14,9 @@ pub use AgentLang::tn::{ThoughtNode, Link, TimeStamp, LinkType};
 use AgentLang::Generator;
 use AgentLang::brain::Brain;
 
+struct SandBox {
+    id: String,
+}
 pub use tree::Tree;
 // #[derive(Debug)]
 struct Memory{
@@ -32,14 +35,12 @@ struct Agent{
 
 //the environment for ground truth finding
 #[derive(Debug, Clone)]
-struct Environment{
+struct Environment {
     changable: bool, //if the environment is changable
     spec: String, //the spec for how to operate
 }
 
-pub trait Summary {
-    fn summarize() -> String;
-}
+
 pub trait Document {
     fn to_doc() ;
 }
@@ -126,6 +127,7 @@ fn main() {
     // // fs::create_dir("./some").unwrap();
     // let mut f = fs::File::create(r"C:\AlgoNotes\foo.md").unwrap();
     // f.write_all("# abc\n### cd\n [[#abc]]".as_bytes()).unwrap();
+    
 }
 
 #[cfg(test)]

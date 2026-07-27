@@ -1,6 +1,7 @@
 pub mod myfs;
 pub mod brain;
 pub mod tn;
+
 #[derive(Debug, Clone)]
 pub struct Generator{
     model: String,
@@ -16,6 +17,8 @@ impl Generator {
         res
     }
 }
+
+
 #[cfg(test)]
 mod test{
     use crate::tn::{ThoughtNode, Link, TimeStamp, LinkType};
@@ -36,7 +39,7 @@ mod test{
         println!("{:?}", ids);
         assert_eq!(ids.len(), 10);
     }
-#[test]
+    #[test]
     fn test_brain_get_neighber() {
         let b = Brain::build("2026/2/2", "Alex");
         let mut tn = ThoughtNode::new("question", 9);
