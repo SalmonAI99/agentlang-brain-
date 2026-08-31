@@ -16,11 +16,17 @@ enum Identifier {
     Tags(Vec<String>)
 }
 
+pub trait AgentDisplay {
+    fn display(&self) -> String;
+}
+
+
+
 #[derive(Debug, Clone)]
 pub enum LinkType {
     Causal {reason: String},
     Semantic {score: f32}, //similarity score
-    Process {tp: Arc<ThoughtProcess>} // appeared in a same process
+    // Process {tp: Arc<ThoughtProcess>} // appeared in a same process
 }
 
 #[derive(Debug, Clone)]
@@ -73,7 +79,7 @@ impl Context {
     }
 }
 pub trait Summary {
-    fn summarize(&self, topic: Option<String>) -> impl Summary;
+    fn summarize(&self, topic: Option<String>) -> String;
 }
 pub trait Neuron {
     fn link(&self, link: Link); //links the neuron to the other
@@ -86,10 +92,12 @@ pub trait Neuron {
     fn split(&mut self, msg: Message) -> Vec<Arc<ThoughtNode>> ;
     //"propagate the task to some other nodes"
     fn propagate();
+    // "set a trigger for the invocation"
+    fn set_trigger();
 }
 impl Summary for Context {
-    fn summarize(&self, topic: Option<String>) -> impl Summary {
-        Self::new()
+    fn summarize(&self, topic: Option<String>) -> String {
+        "summary".to_owned()
     }
 }
 
@@ -102,7 +110,10 @@ enum ThoughtNodeStatus{
 //the unit task sent to each thought node
 #[derive(Debug, Clone)]
 pub enum Task {
-    UserQuery(String)
+    UserQuery(String),
+    UserAssign(String),
+    TNAssign(String),
+    TNQuery(String)
 }
 // base node in the "brain"
 #[derive(Debug, Clone)]
@@ -120,34 +131,7 @@ pub struct ThoughtNode{
 }
 
 
-// To note a trace
-#[derive(Clone, Debug)]
-enum ThoughtProcessNode {
-    OneToMany(Arc<ThoughtNode>, Vec<Arc<ThoughtNode>>),
-    ManyToOne(Vec<Arc<ThoughtNode>>, Arc<ThoughtNode>)
-}
-// the "thought tree"
-#[derive(Clone, Debug)]
-struct ThoughtProcess {
-    base_question: String,
-    // thought_tree: Tree<Rc<ThoughtNode>>,
-    steps: Vec<ThoughtProcessNode>, //the node in a thought process
-    root: u32,
-    save_nodes: bool,
-    solved: Arc<atomic::AtomicBool>
-}
 
-impl ThoughtProcess {
-    fn new(q: &str) -> Self {
-        Self {
-            base_question: q.to_owned(),
-            steps: vec!(),
-            root: 0,
-            save_nodes: true,
-            solved: Arc::new(atomic::AtomicBool::new(false))
-        }
-    }
-}
 impl std::fmt::Display for Context{
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result{
         let concat = self.paragraphs.iter().fold(String::new(), |acc, x| acc + &x.content);
@@ -174,10 +158,11 @@ impl ThoughtNode {
         }
     }
     // these should be interface for Neurons
-    fn retrieve(tn: &ThoughtNode, query: &str) -> Context {todo!("retrieve context from other nodes")}
+    //todo: add a layer between retrievals
+    fn retrieve(tn: &ThoughtNode, query: &str) -> String {tn.context.summarize(Some(query.to_owned()))}
+    //skills
     fn compile_skill(){todo!("aot compilation for skills")}
     fn to_skill() {todo!("write down the thinking procedure as skill")}
-    fn set_trigger() {todo!("set a trigger for the invocation")}
     
 }
 // Thoughtnode display method
