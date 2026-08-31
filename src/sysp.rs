@@ -1,0 +1,1 @@
+pub const summary_prompt: &str = "Summarize the content";
