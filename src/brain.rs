@@ -27,6 +27,7 @@ enum BrainChannelMSG {
 }
 
 impl Brain {
+    // go like channel for central brain
     pub fn build(time_stamp: &str, owner: &str) -> Self {
 
         println!("brain build called");

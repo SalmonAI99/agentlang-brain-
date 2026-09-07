@@ -1,5 +1,3 @@
-
-
 fn main() {
     
     let span = |x: String| {vec!(0; 3).iter().map(|i|{ x.clone()}).collect()};

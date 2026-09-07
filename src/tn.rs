@@ -1,4 +1,4 @@
-use std::sync::{Arc, mpsc, Weak, atomic};
+use std::{ops::Deref, sync::{Arc, Weak, atomic, mpsc}};
 use crate::Generator;
 use std::collections::HashMap;
 
@@ -20,8 +20,6 @@ pub trait AgentDisplay {
     fn display(&self) -> String;
 }
 
-
-
 #[derive(Debug, Clone)]
 pub enum LinkType {
     Causal {reason: String},
@@ -39,7 +37,8 @@ pub struct Link {
     pub des: Arc<ThoughtNode>,
     pub time_stamp: TimeStamp,
     // weight: f32,
-    pub ltype: LinkType
+    pub ltype: LinkType,
+    weight: u32
 }
 #[derive(Debug, Clone)]
 struct Evidence {
@@ -57,10 +56,10 @@ enum Message {
 //todo: add support for indexing files
 #[derive(Debug, Clone)]
 struct Paragraph {
-    pid: String,
-    messeages: Vec<Message>,
-    content: String,
-    evidence: Vec<Evidence>,
+    pid: String, //paragraph id
+    messeages: Vec<Message>, 
+    content: String, // out dated thing but here only to prototype
+    evidence: Vec<Evidence>, 
     vector: Option<Vec<f32>>
 }
 #[derive(Debug, Clone)]
@@ -81,23 +80,60 @@ impl Context {
 pub trait Summary {
     fn summarize(&self, topic: Option<String>) -> String;
 }
+enum VerbosityLevel {
+    Light,
+    Medium,
+    High
+}
+
+// thoughtnode impl Neuron
 pub trait Neuron {
-    fn link(&self, link: Link); //links the neuron to the other
+    fn link(&mut self, link: Link); //links the neuron to the other
 
     //"manifest self to other neurons"
-    fn manifest(&self) -> String;
+    fn manifest(&self, verbosity: VerbosityLevel) -> String;
     //"invoke this node"
     fn invoke(&mut self);
     //"split one task to multi"
     fn split(&mut self, msg: Message) -> Vec<Arc<ThoughtNode>> ;
     //"propagate the task to some other nodes"
-    fn propagate();
-    // "set a trigger for the invocation"
     fn set_trigger();
 }
+
+impl Neuron for ThoughtNode {
+    fn link(&mut self, link: Link) {
+        self.links.push(link.clone());
+    }
+    fn manifest(&self, verbosity: VerbosityLevel) -> String {
+        match verbosity {
+            VerbosityLevel::Light => {
+                format!("ThoughtNode: state {:?}", self.status)
+            },
+            VerbosityLevel::Medium => {
+                format!("")
+            },
+            VerbosityLevel::High => {
+                format!("")
+            }
+        }
+    }
+    fn invoke(&mut self) {
+        self.invoke();
+    }
+    fn split(&mut self, msg: Message) -> Vec<Arc<ThoughtNode>> {
+        //todo: 
+        //1, create a new node and register
+        //2, change all the links so that it points to both
+        todo!("Read how does nano codex implement subagent")
+    }
+    fn set_trigger() {
+        todo!("")
+    }
+}
+
 impl Summary for Context {
     fn summarize(&self, topic: Option<String>) -> String {
-        "summary".to_owned()
+        "[summary]".to_owned()
     }
 }
 
@@ -121,25 +157,14 @@ pub struct ThoughtNode{
     context: Context, //the context for this thought node, basically the input for generation
     status: ThoughtNodeStatus, // The status of this thought node
     pub id: u32, // the unique id for each thoughtnode
-    modification_timestamp: TimeStamp,
+    pub modification_timestamp: TimeStamp,
     pub links: Vec<Link>,
     generator: Generator,
-    tasks: Vec<Task>
+    tasks: Vec<Task> //the tasks that this thoughtnode took
 
     // identifier: Identifier,
     // env: Environment
 }
-
-
-
-impl std::fmt::Display for Context{
-    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result{
-        let concat = self.paragraphs.iter().fold(String::new(), |acc, x| acc + &x.content);
-        write!(f, "{}", concat)
-    }
-}
-
-
 
 impl ThoughtNode {
     pub fn new(question: &str, id: u32) -> Self {
@@ -163,7 +188,9 @@ impl ThoughtNode {
     //skills
     fn compile_skill(){todo!("aot compilation for skills")}
     fn to_skill() {todo!("write down the thinking procedure as skill")}
-    
+    fn invoke(&mut self) {
+        self.generator.generate(self.context.as_ref());
+    }
 }
 // Thoughtnode display method
 impl std::fmt::Display for ThoughtNode{
@@ -177,7 +204,40 @@ impl std::fmt::Display for ThoughtNode{
     }
 }
 
+impl std::fmt::Display for Context{
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result{
+        let concat = self.paragraphs.iter().fold(String::new(), |acc, x| acc + &x.content);
+        write!(f, "{}", concat)
+    }
+}
 
+impl Paragraph {
+    fn new() -> Self{
+        todo!("")
+    }
+}
+impl AsRef<str> for Paragraph {
+    fn as_ref(&self) -> &str {
+        &self.messeages.iter().fold("".to_owned(), |combined: String, msg: &Message|
+            { 
+                combined + &format!("{:?}", msg)
+            })
+    }
+    
+}
+
+impl AsRef<str> for Context {
+    fn as_ref(&self) -> &str {
+        &self.paragraphs.iter().fold("".to_owned(), |combined: String, p: &Arc<Paragraph>|
+            { 
+                let p: Paragraph = (*p).deref().clone();
+                combined + p.as_ref()
+            })
+    }
+}
+
+
+// deprecated invoke with tot expansion
 //todo: should use async
     //todo: each thought nodes should have its own way of generation
     //todo: this function is ToT, change correspondingly
@@ -226,3 +286,4 @@ impl std::fmt::Display for ThoughtNode{
     //         Ok(ThoughtResult{answer: reflect.to_string()})
     //     }
     // }
+    //
