@@ -54,6 +54,7 @@ enum Message {
     AI(String)
 }
 //todo: add support for indexing files
+//built for evidence chaining
 #[derive(Debug, Clone)]
 struct Paragraph {
     pid: String, //paragraph id
@@ -64,7 +65,7 @@ struct Paragraph {
 }
 #[derive(Debug, Clone)]
 struct Context {
-    paragraphs: Vec<Arc<Paragraph>>,
+    paragraphs: Vec<Arc<Paragraph>>, //paragraph is something registered somewhere
     inverse_token_map: HashMap<String, u32>,
     embedding: Vec<f32>
 }
@@ -110,10 +111,10 @@ impl Neuron for ThoughtNode {
                 format!("ThoughtNode: state {:?}", self.status)
             },
             VerbosityLevel::Medium => {
-                format!("")
+                format!("medium")
             },
             VerbosityLevel::High => {
-                format!("")
+                format!("high")
             }
         }
     }
@@ -189,7 +190,10 @@ impl ThoughtNode {
     fn compile_skill(){todo!("aot compilation for skills")}
     fn to_skill() {todo!("write down the thinking procedure as skill")}
     fn invoke(&mut self) {
-        self.generator.generate(self.context.as_ref());
+        let paragraphs = self.context.paragraphs;
+        let messages_str_vec = paragraphs.iter().flatten().collect();
+        // let messages_str = messages_str_vec.iter().fold(|msg_str|{});
+        self.generator.generate(messages_str);
     }
 }
 // Thoughtnode display method
@@ -216,25 +220,26 @@ impl Paragraph {
         todo!("")
     }
 }
-impl AsRef<str> for Paragraph {
-    fn as_ref(&self) -> &str {
-        &self.messeages.iter().fold("".to_owned(), |combined: String, msg: &Message|
-            { 
-                combined + &format!("{:?}", msg)
-            })
-    }
-    
-}
-
-impl AsRef<str> for Context {
-    fn as_ref(&self) -> &str {
-        &self.paragraphs.iter().fold("".to_owned(), |combined: String, p: &Arc<Paragraph>|
-            { 
-                let p: Paragraph = (*p).deref().clone();
-                combined + p.as_ref()
-            })
-    }
-}
+// todo: seems AsRef is not a good thing to add in this
+// scenerio
+// impl AsRef<str> for Paragraph {
+//     fn as_ref(&self) -> &str {
+//         &self.messeages.iter().fold("".to_owned(), |combined: String, msg: &Message|
+//             { 
+//                 combined + &format!("{:?}", msg)
+//             })
+//     }
+// }
+//
+// impl AsRef<str> for Context {
+//     fn as_ref(&self) -> &str {
+//         &self.paragraphs.iter().fold("".to_owned(), |combined: String, p: &Arc<Paragraph>|
+//             { 
+//                 let p: Paragraph = (*p).deref().clone();
+//                 combined + p.as_ref()
+//             })
+//     }
+// }
 
 
 // deprecated invoke with tot expansion
