@@ -46,7 +46,7 @@ struct Evidence {
     ptr: Weak<Paragraph>
 }
 #[derive(Debug, Clone)]
-enum Message {
+pub enum Message {
     Sys(String),
     Prompt(String),
     Question(String),
@@ -56,7 +56,7 @@ enum Message {
 //todo: add support for indexing files
 //built for evidence chaining
 #[derive(Debug, Clone)]
-struct Paragraph {
+pub struct Paragraph {
     pid: String, //paragraph id
     messeages: Vec<Message>, 
     content: String, // out dated thing but here only to prototype
@@ -64,10 +64,10 @@ struct Paragraph {
     vector: Option<Vec<f32>>
 }
 #[derive(Debug, Clone)]
-struct Context {
-    paragraphs: Vec<Arc<Paragraph>>, //paragraph is something registered somewhere
-    inverse_token_map: HashMap<String, u32>,
-    embedding: Vec<f32>
+pub struct Context {
+    pub paragraphs: Vec<Arc<Paragraph>>, //paragraph is something registered somewhere
+    pub inverse_token_map: HashMap<String, u32>,
+    pub embedding: Vec<f32>
 }
 impl Context {
     fn new() -> Self{
@@ -94,7 +94,7 @@ pub trait Neuron {
     //"manifest self to other neurons"
     fn manifest(&self, verbosity: VerbosityLevel) -> String;
     //"invoke this node"
-    fn invoke(&mut self);
+    fn invoke(&mut self) -> Message;
     //"split one task to multi"
     fn split(&mut self, msg: Message) -> Vec<Arc<ThoughtNode>> ;
     //"propagate the task to some other nodes"
@@ -118,8 +118,8 @@ impl Neuron for ThoughtNode {
             }
         }
     }
-    fn invoke(&mut self) {
-        self.invoke();
+    fn invoke(&mut self) -> Message {
+        self.invoke()
     }
     fn split(&mut self, msg: Message) -> Vec<Arc<ThoughtNode>> {
         //todo: 
@@ -189,12 +189,22 @@ impl ThoughtNode {
     //skills
     fn compile_skill(){todo!("aot compilation for skills")}
     fn to_skill() {todo!("write down the thinking procedure as skill")}
-    fn invoke(&mut self) {
-        let paragraphs = self.context.paragraphs;
-        let messages_str_vec = paragraphs.iter().flatten().collect();
-        // let messages_str = messages_str_vec.iter().fold(|msg_str|{});
-        self.generator.generate(messages_str);
+    pub fn set_context(&mut self, ctx: &Context) {
+        self.context = ctx.clone();
     }
+    fn invoke(&mut self) -> Message {
+        let paragraphs = &self.context.paragraphs;
+        let messages_str_vec: Vec<String> = paragraphs.iter().map(|arc_p: &Arc<Paragraph>|{
+            let msgs = &arc_p.messeages;
+            let msgs_str_vec: Vec<String> = msgs.iter().map(|msg|{format!("{:?}", msg)}).collect();
+            msgs_str_vec.iter().fold("".to_string(), |mut msg_concat, msg_str|{msg_concat.push_str(msg_str); msg_concat})
+        }).collect();
+        let messages_str = messages_str_vec.iter().fold("".to_string(), |mut conc, str|{conc.push_str(str); conc});
+        let gend = self.generator.generate(&messages_str);
+        // append to history
+        let msg = Message::AI(gend.to_owned() + &messages_str);
+        msg
+    } 
 }
 // Thoughtnode display method
 impl std::fmt::Display for ThoughtNode{
@@ -217,9 +227,27 @@ impl std::fmt::Display for Context{
 
 impl Paragraph {
     fn new() -> Self{
-        todo!("")
+        Self {
+            pid: "".to_string(),
+            messeages: vec!(),
+            content: "".to_string(),
+            evidence: vec!(),
+            vector: None
+        }
     }
 }
+impl From<&Vec<Message>> for Paragraph {
+    fn from(vmsg: &Vec<Message>) -> Paragraph{
+        let newp = Paragraph::new();
+        Paragraph {
+            messeages: vmsg.clone(),
+            ..newp
+        }
+    }
+}
+
+
+
 // todo: seems AsRef is not a good thing to add in this
 // scenerio
 // impl AsRef<str> for Paragraph {
@@ -240,6 +268,10 @@ impl Paragraph {
 //             })
 //     }
 // }
+
+
+
+
 
 
 // deprecated invoke with tot expansion
