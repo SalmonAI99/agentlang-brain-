@@ -35,7 +35,11 @@ impl Brain {
         let mut brain_impl = BrainImpl {new_node_id: 0, nodes: HashMap::new()};
         thread::spawn(move || {
             loop{
-                match rx.recv().unwrap() {
+                let msg = match rx.recv() {
+                    Ok(m) => m,
+                    Err(_) => break,
+                };
+                match msg {
                     BrainChannelMSG::BrainCellCreateMSG {id, tn} => {
                         brain_impl.nodes.insert(id, tn);
                     },

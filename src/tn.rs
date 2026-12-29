@@ -38,7 +38,7 @@ pub struct Link {
     pub time_stamp: TimeStamp,
     // weight: f32,
     pub ltype: LinkType,
-    weight: u32
+    pub weight: u32
 }
 #[derive(Debug, Clone)]
 struct Evidence {
@@ -192,7 +192,7 @@ impl ThoughtNode {
     pub fn set_context(&mut self, ctx: &Context) {
         self.context = ctx.clone();
     }
-    fn invoke(&mut self) -> Message {
+    pub fn invoke(&mut self) -> Message {
         let paragraphs = &self.context.paragraphs;
         let messages_str_vec: Vec<String> = paragraphs.iter().map(|arc_p: &Arc<Paragraph>|{
             let msgs = &arc_p.messeages;

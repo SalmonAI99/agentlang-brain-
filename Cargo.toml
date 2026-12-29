@@ -13,5 +13,9 @@ test = true
 name = "tot"
 path = "src/tot.rs"
 test = false
+[[bin]]
+name = "mas_demo"
+path = "src/mas_demo.rs"
+test = false
 
 
