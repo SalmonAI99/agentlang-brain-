@@ -19,5 +19,9 @@ test = false
 name = "mas_demo"
 path = "src/mas_demo.rs"
 test = false
+[[bin]]
+name = "swarm_demo"
+path = "src/swarm_demo.rs"
+test = true
 
 
