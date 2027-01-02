@@ -1,5 +1,5 @@
 use std::{ops::Deref, sync::{Arc, Weak, atomic, mpsc}};
-use crate::Generator;
+use crate::{Generator, GeneratorError};
 use std::collections::HashMap;
 
 #[derive(Debug, Clone)]
@@ -38,7 +38,7 @@ pub struct Link {
     pub time_stamp: TimeStamp,
     // weight: f32,
     pub ltype: LinkType,
-    weight: u32
+    pub weight: u32
 }
 #[derive(Debug, Clone)]
 struct Evidence {
@@ -94,7 +94,7 @@ pub trait Neuron {
     //"manifest self to other neurons"
     fn manifest(&self, verbosity: VerbosityLevel) -> String;
     //"invoke this node"
-    fn invoke(&mut self) -> Message;
+    fn invoke(&mut self) -> Result<Message, GeneratorError>;
     //"split one task to multi"
     fn split(&mut self, msg: Message) -> Vec<Arc<ThoughtNode>> ;
     //"propagate the task to some other nodes"
@@ -118,7 +118,7 @@ impl Neuron for ThoughtNode {
             }
         }
     }
-    fn invoke(&mut self) -> Message {
+    fn invoke(&mut self) -> Result<Message, GeneratorError> {
         self.invoke()
     }
     fn split(&mut self, msg: Message) -> Vec<Arc<ThoughtNode>> {
@@ -192,7 +192,10 @@ impl ThoughtNode {
     pub fn set_context(&mut self, ctx: &Context) {
         self.context = ctx.clone();
     }
-    fn invoke(&mut self) -> Message {
+    pub fn set_generator(&mut self, generator: Generator) {
+        self.generator = generator;
+    }
+    pub fn invoke(&mut self) -> Result<Message, GeneratorError> {
         let paragraphs = &self.context.paragraphs;
         let messages_str_vec: Vec<String> = paragraphs.iter().map(|arc_p: &Arc<Paragraph>|{
             let msgs = &arc_p.messeages;
@@ -200,10 +203,8 @@ impl ThoughtNode {
             msgs_str_vec.iter().fold("".to_string(), |mut msg_concat, msg_str|{msg_concat.push_str(msg_str); msg_concat})
         }).collect();
         let messages_str = messages_str_vec.iter().fold("".to_string(), |mut conc, str|{conc.push_str(str); conc});
-        let gend = self.generator.generate(&messages_str);
-        // append to history
-        let msg = Message::AI(gend.to_owned() + &messages_str);
-        msg
+        let gend = self.generator.generate(&messages_str)?;
+        Ok(Message::AI(gend))
     } 
 }
 // Thoughtnode display method

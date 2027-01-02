@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentLang MAS — Real Demo Report</title>
+<style>
+:root{color-scheme:light;--ink:#172033;--muted:#5d6878;--line:#d9e0ea;--paper:#fff;--bg:#f3f6fa;--blue:#175cd3;--green:#067647;--amber:#93370d;--soft-blue:#eff4ff;--soft-green:#ecfdf3;--soft-amber:#fffaeb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1080px;margin:auto;padding:32px 20px 64px}header{background:linear-gradient(135deg,#172b4d,#175cd3);color:#fff;padding:32px;border-radius:16px;box-shadow:0 10px 30px #172b4d22}h1{margin:0 0 8px;font-size:2rem}header p{margin:6px 0;max-width:800px}.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:750;letter-spacing:.02em}.pass{background:var(--soft-green);color:var(--green)}.lm{background:var(--soft-green);color:var(--green)}.code{background:var(--soft-blue);color:var(--blue)}.hard{background:var(--soft-amber);color:var(--amber)}header .badge{background:#ffffff1c;color:#fff;border:1px solid #ffffff38}section{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:24px;margin-top:20px;box-shadow:0 3px 12px #172b4d08}h2{margin:0 0 14px;font-size:1.35rem}h3{margin:22px 0 8px;font-size:1.05rem}p{margin:8px 0}.muted{color:var(--muted)}.notice{padding:14px 16px;border-radius:10px;margin:14px 0}.warning{background:var(--soft-amber);border:1px solid #fedf89;color:var(--amber)}.info{background:var(--soft-blue);border:1px solid #b2ccff;color:var(--blue)}code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}code{background:#eef2f7;padding:2px 5px;border-radius:5px;font-size:.92em}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#101828;color:#e4e7ec;padding:16px;border-radius:10px;line-height:1.5;font-size:13px}pre.light{background:#f8fafc;color:var(--ink);border:1px solid var(--line)}.flow{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;align-items:stretch;margin:16px 0}.step{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13px}.step b{display:block;color:var(--blue);margin-bottom:5px}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid var(--line)}th{background:#f8fafc;font-size:13px}td{font-size:14px}.response{border-left:4px solid var(--green)}details{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:12px 0;background:#fbfcfe}summary{cursor:pointer;font-weight:700;color:var(--blue)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.card{border:1px solid var(--line);border-radius:10px;padding:14px;background:#fbfcfe}.card h3{margin-top:0}.small{font-size:13px}.footer{color:var(--muted);text-align:center;margin-top:24px;font-size:13px}a{color:var(--blue)}@media(max-width:800px){.flow{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}main{padding:16px 10px 40px}header,section{padding:20px}}@media(max-width:480px){.flow{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>AgentLang MAS — real demo report</h1>
+<p>Recorded execution of <code>cargo run --bin mas_demo</code>, showing what the Brain, ThoughtNodes, links, Tree of Thoughts, and Mistral generator actually did.</p>
+<p class="small">Demo commit <strong>37b50c6</strong> · Report generated 2027-01-02T11:08:57.066Z · No API credentials included</p>
+<div class="badges"><span class="badge">EXIT 0</span><span class="badge">3 REAL LM CALLS</span><span class="badge">MODEL: mistral-small-latest</span><span class="badge">5 DEMOS COMPLETED</span></div>
+</header>
+
+<section>
+<h2>Read this first</h2>
+<div class="notice warning"><strong>The final aggregation is hardcoded.</strong> The Reader and Themer responses below are real Mistral outputs. The coordinator’s final “Aggregated answer” is a fixed <code>println!</code> in <code>src/mas_demo.rs:311</code>; it is not computed from those responses. Task splitting is also simulated at <code>src/mas_demo.rs:251</code>.</div>
+<p>This distinction matters: the demo proves the node, link, context, and generation plumbing works end to end. It does <strong>not</strong> yet prove autonomous decomposition or LM-based result aggregation.</p>
+</section>
+
+<section>
+<h2>How a ThoughtNode produces an answer</h2>
+<div class="flow">
+<div class="step"><b>1 · Context</b>Paragraphs contain <code>Sys</code>, <code>Prompt</code>, <code>Question</code>, or <code>Env</code> messages.</div>
+<div class="step"><b>2 · Flatten</b><code>ThoughtNode::invoke</code> serializes and concatenates those messages (<code>src/tn.rs:198</code>).</div>
+<div class="step"><b>3 · Generate</b><code>Generator::generate</code> selects the Mistral backend (<code>src/lib.rs:95</code>).</div>
+<div class="step"><b>4 · Request</b>An authenticated HTTPS chat-completions request is sent (<code>src/lib.rs:102</code>).</div>
+<div class="step"><b>5 · Parse</b>The code reads <code>choices[0].message.content</code> from the JSON response.</div>
+<div class="step"><b>6 · Return</b>The text is wrapped as <code>Message::AI(text)</code> and printed by the demo.</div>
+</div>
+<h3>Request shape</h3>
+<pre class="light">POST https://api.mistral.ai/v1/chat/completions
+Authorization: Bearer &lt;MISTRAL_API_KEY&gt;
+
+{
+  "model": "mistral-small-latest",
+  "messages": [
+    {"role": "user", "content": "&lt;flattened ThoughtNode context&gt;"}
+  ]
+}</pre>
+</section>
+
+<section>
+<h2>Execution timeline</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Step</th><th>What ran</th><th>Source of result</th><th>Evidence</th></tr></thead>
+<tbody>
+<tr><td>1 · Brain</td><td>Allocated IDs <code>[0,1,2,3,4]</code>, saved five nodes, retrieved node 0.</td><td><span class="badge code">DETERMINISTIC</span></td><td>Channel-based Brain RPC; no LM call.</td></tr>
+<tr><td>2 · Tree of Thoughts</td><td>Expanded one state into three, then kept the top three for two more rounds.</td><td><span class="badge code">DETERMINISTIC</span></td><td>Local <code>span</code> and <code>value</code> functions; no LM call.</td></tr>
+<tr><td>3 · Agent graph</td><td>Created coordinator, researcher, analyst, and summarizer nodes with causal and semantic links.</td><td><span class="badge code">DETERMINISTIC</span></td><td>Four nodes and four links; neighbor query returned two coordinator links.</td></tr>
+<tr><td>4 · Invoke</td><td>Answered “What is the capital of France?”</td><td><span class="badge lm">REAL LM · CALL 1</span></td><td>103-character serialized prompt; 226-character answer.</td></tr>
+<tr><td>5 · Reader</td><td>Interpreted the supplied Dickinson line.</td><td><span class="badge lm">REAL LM · CALL 2</span></td><td>52-character serialized prompt; 441-character answer.</td></tr>
+<tr><td>6 · Themer</td><td>Expanded the supplied theme list.</td><td><span class="badge lm">REAL LM · CALL 3</span></td><td>58-character serialized prompt; 4,345-character answer.</td></tr>
+<tr><td>7 · Aggregate</td><td>Printed the final poem summary.</td><td><span class="badge hard">HARDCODED</span></td><td>Fixed strings at <code>src/mas_demo.rs:311-312</code>; no coordinator LM call.</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>Demo 4 · Context-aware invoke</h2>
+<div class="grid">
+<div class="card"><h3>Input messages</h3><pre class="light">Sys("You are a helpful assistant.")
+Prompt("What is the capital of France?")
+Question("Explain briefly.")</pre><p class="small muted">These are flattened without separators, producing the 103-character prompt recorded by <code>generate_log</code>.</p></div>
+<div class="card"><h3>Routing</h3><p><code>Context</code> → <code>ThoughtNode::invoke()</code> → <code>Generator</code> → Mistral → <code>Message::AI</code></p><p class="small muted">The demo exits nonzero if this request fails; a failed request is not printed as a successful answer.</p></div>
+</div>
+<h3>Actual Mistral response · unedited</h3>
+<pre class="response">The capital of France is **Paris**. It is the largest city in France and serves as its political, economic, and cultural center. Paris is famous for landmarks like the Eiffel Tower, the Louvre Museum, and Notre-Dame Cathedral.</pre>
+</section>
+
+<section>
+<h2>Demo 5 · Multi-agent pipeline</h2>
+<pre class="light">Coordinator (node 0)
+  ├─ Causal: "delegates reading" ───────&gt; Reader (node 1) ── real LM call 2 ──&gt; poem interpretation
+  └─ Causal: "delegates theme analysis" ─&gt; Themer (node 2) ── real LM call 3 ──&gt; themes essay
+
+Coordinator ── hardcoded println! ─────────────────────────────────────────────&gt; final aggregate</pre>
+
+<h3>Reader · actual input</h3>
+<pre class="light">Env("I'm nobody! Who are you? Are you nobody, too?")</pre>
+<h3>Reader · actual Mistral response, unedited</h3>
+<pre class="response">It looks like you&#x27;re quoting a line from Emily Dickinson&#x27;s poem *&quot;I&#x27;m nobody! Who are you?&quot;* (Fr401, ca. 1861).
+
+The poem plays with themes of anonymity, identity, and belonging, questioning whether being &quot;nobody&quot; is preferable to being &quot;somebody&quot; in a judgmental world. Dickinson’s speaker seems to find comfort in shared obscurity (&quot;Are you nobody, too?&quot;).
+
+Would you like an analysis of the poem, its themes, or its literary significance?</pre>
+
+<h3>Themer · actual input</h3>
+<pre class="light">Env("Themes: anonymity, society, identity, nonconformity")</pre>
+<p class="muted">The model produced a long, general essay rather than a concise poem-specific theme analysis. This is the actual output, not a cleaned-up substitute.</p>
+<details><summary>Show the complete 4,345-character Themer response</summary><pre class="response">Your prompt evokes a rich thematic landscape where **anonymity, society, identity, and nonconformity** intersect—each concept both a shield and a weapon in the struggle for self-definition. Here’s how these themes might unfold in different contexts:
+
+---
+
+### **1. Anonymity as Liberation or Erasure**
+- **Digital Shadows**: In online spaces, anonymity can be a refuge for marginalized voices or a breeding ground for toxicity. Platforms like 4chan or Tor challenge societal norms, while also exposing vulnerabilities (e.g., doxxing, surveillance).
+- **Historical Parallels**: Think of the **masked protester** (e.g., Guy Fawkes, Anonymous) or the **unseen laborer** (gig economy workers, undocumented immigrants) whose identities are commodified or erased.
+- **Philosophical Lens**: Is anonymity a form of freedom (e.g., Kafka’s *The Trial*) or a denial of agency? Sartre’s *&quot;Hell is other people&quot;* vs. Arendt’s *&quot;the right to have rights.&quot;*
+
+**Question**: Can anonymity exist without society’s gaze to define it?
+
+---
+
+### **2. Society as a Mirror or Cage**
+- **Normative Pressures**: Society enforces identity through labels (gender, class, nationality), often policing deviations. Nonconformity becomes an act of rebellion (e.g., punk culture, drag, digital avatars).
+- **Collective Identity**: Movements like **#MeToo** or **Black Lives Matter** use anonymity (e.g., whistleblowers, anonymous testimonies) to challenge systemic power while demanding visibility.
+- **Dystopian Twist**: In *Brave New World* or *The Circle*, society’s obsession with transparency erases individuality, while in *Fight Club*, anonymity fuels subversion.
+
+**Paradox**: Society both demands conformity *and* creates the conditions for its rejection.
+
+---
+
+### **3. Identity as Performance or Essence**
+- **Constructed Selves**: Erving Goffman’s *The Presentation of Self in Everyday Life* frames identity as a theatrical role. Social media amplifies this—curated personas vs. &quot;true&quot; selves.
+- **Nonconformity as Identity**: Punk’s DIY ethos, genderfluid fashion, or digital nomadism reject fixed categories. Yet, even rebellion can become commodified (e.g., &quot;sellout&quot; critiques).
+- **Existential Crisis**: Camus’ *The Stranger* or *Invisible Man* (Ellison) grapple with identity in a society that refuses to see you.
+
+**Provocation**: If identity is fluid, is nonconformity just another script?
+
+---
+### **4. Nonconformity as Subversion or Survival**
+- **Artistic Rebellion**: Dadaism, surrealism, or Banksy’s street art mock societal norms. But does it change anything, or just provide catharsis?
+- **Silent Resistance**: In oppressive regimes, anonymity (e.g., samizdat literature, encrypted messaging) preserves dissent. Yet, it risks being co-opted (e.g., state surveillance).
+- **Economic Nonconformity**: Freeganism, minimalism, or crypto-anarchism reject capitalist identity (consumer, worker, taxpayer).
+
+**Irony**: The more society demands individuality (e.g., &quot;brand yourself&quot;), the harder it is to escape its gaze.
+
+---
+### **Creative &amp; Critical Angles**
+- **Literature**: *The Man Without Qualities* (Musil), *Nausea* (Sartre), *The Dispossessed* (Le Guin).
+- **Film**: *V for Vendetta*, *The Truman Show*, *Her*.
+- **Games**: *Disco Elysium* (identity crisis), *Death Stranding* (isolation vs. connection).
+- **Music**: The anonymity of **Burial’s** sound vs. the persona of **Lady Gaga**.
+
+---
+### **Provocations for Reflection**
+1. **Is anonymity a privilege?** (e.g., marginalized groups may *need* it; privileged groups may *choose* it.)
+2. **Can society function without enforcing identity?** (Anarchist vs. collectivist views.)
+3. **Is nonconformity always political?** (Or just a personal coping mechanism?)
+4. **What happens when identity becomes a commodity?** (E.g., influencer culture, NFT avatars.)
+
+---
+### **Final Thought**
+These themes orbit around a core tension: **the self vs. the system**. Anonymity can be a fortress or a prison; society can liberate or suffocate; identity can empower or confine; nonconformity can disrupt or isolate. The interplay between them defines not just individual lives, but the shape of culture itself.
+
+Would you like to explore a specific angle (e.g., digital anonymity, historical examples, philosophical texts)? Or perhaps brainstorm a creative project (story, essay, artwork) around these themes?</pre></details>
+
+<h3>Final aggregation · what actually happened</h3>
+<div class="notice warning">No LM request was made here. The demo printed these fixed strings:</div>
+<pre class="light">Aggregated answer: The poem explores themes of anonymity and nonconformity
+through the lens of Emily Dickinson's 'I'm nobody' poem.</pre>
+<p class="small muted">Source: <code>src/mas_demo.rs:311-312</code>. The Reader and Themer outputs are not passed into this string.</p>
+</section>
+
+<section>
+<h2>What this run proves—and what it does not</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Capability</th><th>Status in this demo</th></tr></thead>
+<tbody>
+<tr><td>Centralized node storage and ID allocation</td><td><span class="badge pass">WORKING</span> Real Brain channel RPC.</td></tr>
+<tr><td>Causal and semantic links</td><td><span class="badge pass">WORKING</span> Real graph objects and neighbor queries.</td></tr>
+<tr><td>Tree of Thoughts search</td><td><span class="badge pass">WORKING</span> Real BFS code, but with local toy span/value functions.</td></tr>
+<tr><td>LM generation</td><td><span class="badge pass">WORKING</span> Three real Mistral responses captured above.</td></tr>
+<tr><td>Autonomous task decomposition</td><td><span class="badge hard">SIMULATED</span> Sub-tasks are fixed in the demo source.</td></tr>
+<tr><td>LM-based aggregation</td><td><span class="badge hard">NOT IMPLEMENTED</span> Final answer is hardcoded.</td></tr>
+<tr><td>Self-growing/shrinking brain</td><td><span class="badge hard">NOT DEMONSTRATED</span> No autonomous growth policy is exercised.</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>Complete console output</h2>
+<p class="muted">Compiler warnings removed; program output below is unedited.</p>
+<details><summary>Show full console log (9495 characters)</summary><pre>############################################################
+#  AgentLang MAS Demo - Multi-Agent System
+#  ThoughtNodes + Brain + Tree of Thoughts + Collaboration
+############################################################
+
+============================================================
+  DEMO 1: Brain - Centralized ThoughtNode Manager
+============================================================
+
+brain build called
+[Brain] Allocating 5 node IDs...
+[Brain] Allocated IDs: [0, 1, 2, 3, 4]
+
+[Brain] Creating and saving ThoughtNodes...
+  Saved ThoughtNode id=0
+  Saved ThoughtNode id=1
+  Saved ThoughtNode id=2
+  Saved ThoughtNode id=3
+  Saved ThoughtNode id=4
+
+[Brain] Retrieving node id=0...
+  Retrieved: id=0, links=0
+
+[Brain] OK - Brain manages 5 nodes via channel-based RPC
+
+============================================================
+  DEMO 2: Tree of Thoughts - BFS with Span &amp; Value functions
+============================================================
+
+[ToT] Solving 24 game with numbers: 4 4 6 8
+[ToT] Strategy: expand thoughts (span), evaluate (value), keep best
+
+  Step 1: expanding 1 states...
+          kept top 3 candidates
+  Step 2: expanding 3 states...
+          kept top 3 candidates
+  Step 3: expanding 3 states...
+          kept top 3 candidates
+[ToT] Final result after 3 steps:
+  Thought 0: 4 4 6 8 -&gt; try multiplication -&gt; try addition -&gt; try addition
+  Thought 1: 4 4 6 8 -&gt; try multiplication -&gt; try addition -&gt; try multiplication
+  Thought 2: 4 4 6 8 -&gt; try multiplication -&gt; try addition -&gt; try combination
+
+[ToT] OK - BFS explored the thought space and kept top candidates
+
+============================================================
+  DEMO 3: Multi-Agent Collaboration - Linked ThoughtNodes
+============================================================
+
+brain build called
+[MAS] Creating 4 agent nodes with different roles...
+  Agent 0 (coordinator): id=0
+  Agent 1 (researcher):  id=1
+  Agent 2 (analyst):     id=2
+  Agent 3 (summarizer):  id=3
+
+[MAS] Building causal link chain: coordinator -&gt; researcher -&gt; analyst -&gt; summarizer
+  Link: 0 -&gt; 1 (Causal: coordinates research)
+  Link: 1 -&gt; 2 (Causal: passes findings)
+  Link: 2 -&gt; 3 (Causal: sends analysis)
+  Link: 0 -&gt; 3 (Semantic: score=0.95, shared goal)
+
+[MAS] Querying neighbors of coordinator (id=0)...
+  Found 2 outgoing links:
+    -&gt; node 1 (Causal: coordinates research task)
+    -&gt; node 3 (Semantic: score=0.95)
+
+[MAS] OK - 4 agents connected via 4 links
+
+============================================================
+  DEMO 4: ThoughtNode Invoke - Context-Aware Generation
+============================================================
+
+[Invoke] Building context with paragraphs...
+[Invoke] Context set with 2 paragraphs
+[Invoke] Calling invoke()...
+
+generate_log: model=mistral-small-latest prompt_chars=103
+[Invoke] Result: AI(&quot;The capital of France is **Paris**. It is the largest city in France and serves as its political, economic, and cultural center. Paris is famous for landmarks like the Eiffel Tower, the Louvre Museum, and Notre-Dame Cathedral.&quot;)
+
+[Invoke] OK - ThoughtNode generated a response from its context
+
+============================================================
+  DEMO 5: Full MAS Pipeline - End-to-End Problem Solving
+============================================================
+
+brain build called
+[Pipeline] Problem: &#x27;Analyze the poem and summarize its theme&#x27;
+
+[Step 1] Coordinator (id=0) receives task
+[Step 2] Coordinator splits task into sub-problems:
+  - Sub-task A (id=1): Read and understand the poem
+  - Sub-task B (id=2): Identify themes and literary devices
+
+[Step 3] Creating causal links from coordinator to sub-tasks...
+
+[Step 4] Sub-task nodes invoke (generate responses)...
+generate_log: model=mistral-small-latest prompt_chars=52
+  Reader (id=1): AI(&quot;It looks like you&#x27;re quoting a line from Emily Dickinson&#x27;s poem *\&quot;I&#x27;m nobody! Who are you?\&quot;* (Fr401, ca. 1861).\n\nThe poem plays with themes of anonymity, identity, and belonging, questioning whether being \&quot;nobody\&quot; is preferable to being \&quot;somebody\&quot; in a judgmental world. Dickinson’s speaker seems to find comfort in shared obscurity (\&quot;Are you nobody, too?\&quot;).\n\nWould you like an analysis of the poem, its themes, or its literary significance?&quot;)
+generate_log: model=mistral-small-latest prompt_chars=58
+  Themer (id=2): AI(&quot;Your prompt evokes a rich thematic landscape where **anonymity, society, identity, and nonconformity** intersect—each concept both a shield and a weapon in the struggle for self-definition. Here’s how these themes might unfold in different contexts:\n\n---\n\n### **1. Anonymity as Liberation or Erasure**\n- **Digital Shadows**: In online spaces, anonymity can be a refuge for marginalized voices or a breeding ground for toxicity. Platforms like 4chan or Tor challenge societal norms, while also exposing vulnerabilities (e.g., doxxing, surveillance).\n- **Historical Parallels**: Think of the **masked protester** (e.g., Guy Fawkes, Anonymous) or the **unseen laborer** (gig economy workers, undocumented immigrants) whose identities are commodified or erased.\n- **Philosophical Lens**: Is anonymity a form of freedom (e.g., Kafka’s *The Trial*) or a denial of agency? Sartre’s *\&quot;Hell is other people\&quot;* vs. Arendt’s *\&quot;the right to have rights.\&quot;*\n\n**Question**: Can anonymity exist without society’s gaze to define it?\n\n---\n\n### **2. Society as a Mirror or Cage**\n- **Normative Pressures**: Society enforces identity through labels (gender, class, nationality), often policing deviations. Nonconformity becomes an act of rebellion (e.g., punk culture, drag, digital avatars).\n- **Collective Identity**: Movements like **#MeToo** or **Black Lives Matter** use anonymity (e.g., whistleblowers, anonymous testimonies) to challenge systemic power while demanding visibility.\n- **Dystopian Twist**: In *Brave New World* or *The Circle*, society’s obsession with transparency erases individuality, while in *Fight Club*, anonymity fuels subversion.\n\n**Paradox**: Society both demands conformity *and* creates the conditions for its rejection.\n\n---\n\n### **3. Identity as Performance or Essence**\n- **Constructed Selves**: Erving Goffman’s *The Presentation of Self in Everyday Life* frames identity as a theatrical role. Social media amplifies this—curated personas vs. \&quot;true\&quot; selves.\n- **Nonconformity as Identity**: Punk’s DIY ethos, genderfluid fashion, or digital nomadism reject fixed categories. Yet, even rebellion can become commodified (e.g., \&quot;sellout\&quot; critiques).\n- **Existential Crisis**: Camus’ *The Stranger* or *Invisible Man* (Ellison) grapple with identity in a society that refuses to see you.\n\n**Provocation**: If identity is fluid, is nonconformity just another script?\n\n---\n### **4. Nonconformity as Subversion or Survival**\n- **Artistic Rebellion**: Dadaism, surrealism, or Banksy’s street art mock societal norms. But does it change anything, or just provide catharsis?\n- **Silent Resistance**: In oppressive regimes, anonymity (e.g., samizdat literature, encrypted messaging) preserves dissent. Yet, it risks being co-opted (e.g., state surveillance).\n- **Economic Nonconformity**: Freeganism, minimalism, or crypto-anarchism reject capitalist identity (consumer, worker, taxpayer).\n\n**Irony**: The more society demands individuality (e.g., \&quot;brand yourself\&quot;), the harder it is to escape its gaze.\n\n---\n### **Creative &amp; Critical Angles**\n- **Literature**: *The Man Without Qualities* (Musil), *Nausea* (Sartre), *The Dispossessed* (Le Guin).\n- **Film**: *V for Vendetta*, *The Truman Show*, *Her*.\n- **Games**: *Disco Elysium* (identity crisis), *Death Stranding* (isolation vs. connection).\n- **Music**: The anonymity of **Burial’s** sound vs. the persona of **Lady Gaga**.\n\n---\n### **Provocations for Reflection**\n1. **Is anonymity a privilege?** (e.g., marginalized groups may *need* it; privileged groups may *choose* it.)\n2. **Can society function without enforcing identity?** (Anarchist vs. collectivist views.)\n3. **Is nonconformity always political?** (Or just a personal coping mechanism?)\n4. **What happens when identity becomes a commodity?** (E.g., influencer culture, NFT avatars.)\n\n---\n### **Final Thought**\nThese themes orbit around a core tension: **the self vs. the system**. Anonymity can be a fortress or a prison; society can liberate or suffocate; identity can empower or confine; nonconformity can disrupt or isolate. The interplay between them defines not just individual lives, but the shape of culture itself.\n\nWould you like to explore a specific angle (e.g., digital anonymity, historical examples, philosophical texts)? Or perhaps brainstorm a creative project (story, essay, artwork) around these themes?&quot;)
+
+[Step 5] Coordinator aggregates sub-task results...
+  Coordinator has 2 sub-task links
+  Aggregated answer: The poem explores themes of anonymity and nonconformity
+  through the lens of Emily Dickinson&#x27;s &#x27;I&#x27;m nobody&#x27; poem.
+
+[Pipeline] OK - Full MAS pipeline executed successfully
+
+============================================================
+  ALL DEMOS COMPLETED
+============================================================
+
+The MAS system demonstrates:
+  1. Brain: centralized ThoughtNode management via channels
+  2. Tree of Thoughts: BFS problem-solving with span/value functions
+  3. Multi-agent: linked ThoughtNodes with causal/semantic connections
+  4. Invoke: context-aware generation per node
+  5. Pipeline: end-to-end task decomposition and aggregation
+
+</pre></details>
+</section>
+
+<section>
+<h2>Reproduce the run</h2>
+<pre class="light">export MISTRAL_API_KEY='your-key'
+export MISTRAL_MODEL='mistral-small-latest' # optional; this is the default
+cargo run --bin mas_demo</pre>
+<div class="notice info">This command makes <strong>three billed Mistral requests</strong>. The report you are reading came from one successful real run with exit code 0.</div>
+</section>
+
+<p class="footer">AgentLang MAS demo evidence · Self-contained HTML · No external scripts, fonts, credentials, or network resources required to view.</p>
+</main>
+</body>
+</html>
