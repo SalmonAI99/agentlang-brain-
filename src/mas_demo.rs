@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::collections::HashMap;
 use AgentLang::tn::{ThoughtNode, Link, LinkType, TimeStamp, Message, Paragraph, Context};
 use AgentLang::brain::Brain;
+use AgentLang::GeneratorError;
 
 fn separator(title: &str) {
     println!("\n{}", "=".repeat(60));
@@ -192,7 +193,7 @@ fn demo_multi_agent_collaboration() {
 // ---------------------------------------------------------------------------
 // Demo 4: ThoughtNode Invoke - context-aware generation
 // ---------------------------------------------------------------------------
-fn demo_node_invoke() {
+fn demo_node_invoke() -> Result<(), GeneratorError> {
     separator("DEMO 4: ThoughtNode Invoke - Context-Aware Generation");
 
     let mut tn = ThoughtNode::new("answer the user question", 42);
@@ -217,16 +218,17 @@ fn demo_node_invoke() {
     println!("[Invoke] Context set with {} paragraphs", ctx.paragraphs.len());
     println!("[Invoke] Calling invoke()...\n");
 
-    let result = tn.invoke();
+    let result = tn.invoke()?;
     println!("[Invoke] Result: {:?}", result);
 
     println!("\n[Invoke] OK - ThoughtNode generated a response from its context");
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
 // Demo 5: Full MAS Pipeline - end-to-end multi-agent problem solving
 // ---------------------------------------------------------------------------
-fn demo_full_pipeline() {
+fn demo_full_pipeline() -> Result<(), GeneratorError> {
     separator("DEMO 5: Full MAS Pipeline - End-to-End Problem Solving");
 
     let brain = Brain::build("2026/2/2", "Pipeline");
@@ -287,7 +289,7 @@ fn demo_full_pipeline() {
         embedding: vec![],
     };
     reader_node.set_context(&poem_ctx);
-    let reader_result = reader_node.invoke();
+    let reader_result = reader_node.invoke()?;
     println!("  Reader (id={}): {:?}", ids[1], reader_result);
 
     let mut themer_node = ThoughtNode::new("identify themes", ids[2]);
@@ -299,7 +301,7 @@ fn demo_full_pipeline() {
         embedding: vec![],
     };
     themer_node.set_context(&theme_ctx);
-    let themer_result = themer_node.invoke();
+    let themer_result = themer_node.invoke()?;
     println!("  Themer (id={}): {:?}", ids[2], themer_result);
 
     // Step 5: Aggregate results
@@ -310,9 +312,10 @@ fn demo_full_pipeline() {
     println!("  through the lens of Emily Dickinson's 'I'm nobody' poem.");
 
     println!("\n[Pipeline] OK - Full MAS pipeline executed successfully");
+    Ok(())
 }
 
-fn main() {
+fn main() -> Result<(), GeneratorError> {
     println!("{}", "#".repeat(60));
     println!("#  AgentLang MAS Demo - Multi-Agent System");
     println!("#  ThoughtNodes + Brain + Tree of Thoughts + Collaboration");
@@ -321,8 +324,8 @@ fn main() {
     demo_brain_basics();
     demo_tree_of_thoughts();
     demo_multi_agent_collaboration();
-    demo_node_invoke();
-    demo_full_pipeline();
+    demo_node_invoke()?;
+    demo_full_pipeline()?;
 
     separator("ALL DEMOS COMPLETED");
     println!("The MAS system demonstrates:");
@@ -332,4 +335,5 @@ fn main() {
     println!("  4. Invoke: context-aware generation per node");
     println!("  5. Pipeline: end-to-end task decomposition and aggregation");
     println!();
+    Ok(())
 }
