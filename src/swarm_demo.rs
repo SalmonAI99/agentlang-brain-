@@ -1,6 +1,8 @@
-use std::sync::Arc;
+use std::{env, sync::Arc};
 use AgentLang::brain::Brain;
 use AgentLang::tn::{Link, LinkType, ThoughtNode, TimeStamp};
+
+mod swarm_tui;
 
 const EDGES: [(u32, u32); 6] = [(0, 1), (0, 2), (1, 5), (2, 3), (3, 4), (4, 5)];
 const LOCATION_COUNT: u32 = 6;
@@ -178,40 +180,51 @@ fn run_ant(brain: &Brain, ant_id: u32, rng: &mut XorShift32) -> Vec<u32> {
     path
 }
 
-fn run_swarm(brain: &Brain, rounds: usize, rng: &mut XorShift32) -> Vec<RoundStats> {
-    let mut stats = Vec::new();
+fn run_round_with_paths(
+    brain: &Brain,
+    round: usize,
+    rng: &mut XorShift32,
+) -> (RoundStats, Vec<Vec<u32>>) {
+    let mut short = 0;
+    let mut long = 0;
+    let mut paths = Vec::new();
 
-    for round in 1..=rounds {
-        let mut short = 0;
-        let mut long = 0;
-
-        for ant_id in FIRST_ANT_ID..FIRST_ANT_ID + ANT_COUNT {
-            let path = run_ant(brain, ant_id, rng);
-            if path == vec![0, 1, 5] {
-                short += 1;
-            } else if path == vec![0, 2, 3, 4, 5] {
-                long += 1;
-            } else {
-                panic!("unexpected path: {path:?}");
-            }
+    for ant_id in FIRST_ANT_ID..FIRST_ANT_ID + ANT_COUNT {
+        let path = run_ant(brain, ant_id, rng);
+        if path == vec![0, 1, 5] {
+            short += 1;
+        } else if path == vec![0, 2, 3, 4, 5] {
+            long += 1;
+        } else {
+            panic!("unexpected path: {path:?}");
         }
+        paths.push(path);
+    }
 
-        for (src, des) in EDGES {
-            update_edge_weight(brain, src, des, |weight| {
-                (weight * EVAPORATION_PERCENT / 100).max(1)
-            });
-        }
-
-        stats.push(RoundStats {
-            round,
-            short,
-            long,
-            short_weight: edge_weight(brain, 0, 1),
-            long_weight: edge_weight(brain, 0, 2),
+    for (src, des) in EDGES {
+        update_edge_weight(brain, src, des, |weight| {
+            (weight * EVAPORATION_PERCENT / 100).max(1)
         });
     }
 
-    stats
+    let stats = RoundStats {
+        round,
+        short,
+        long,
+        short_weight: edge_weight(brain, 0, 1),
+        long_weight: edge_weight(brain, 0, 2),
+    };
+    (stats, paths)
+}
+
+fn run_round(brain: &Brain, round: usize, rng: &mut XorShift32) -> RoundStats {
+    run_round_with_paths(brain, round, rng).0
+}
+
+fn run_swarm(brain: &Brain, rounds: usize, rng: &mut XorShift32) -> Vec<RoundStats> {
+    (1..=rounds)
+        .map(|round| run_round(brain, round, rng))
+        .collect()
 }
 
 fn print_report(stats: &[RoundStats]) {
@@ -241,12 +254,21 @@ fn print_report(stats: &[RoundStats]) {
     println!("[Swarm] OK - local reinforcement converged on the shorter route");
 }
 
-fn main() {
+fn run_console() {
     let brain = Brain::build("2027/1/2", "swarm-demo");
     build_graph(&brain);
     let mut rng = XorShift32::new(0x12345678);
     let stats = run_swarm(&brain, ROUNDS, &mut rng);
     print_report(&stats);
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    match env::args().nth(1).as_deref() {
+        Some("--tui") => swarm_tui::run()?,
+        Some("--snapshot") => swarm_tui::snapshot()?,
+        _ => run_console(),
+    }
+    Ok(())
 }
 
 #[cfg(test)]

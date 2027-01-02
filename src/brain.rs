@@ -18,19 +18,37 @@ struct BrainImpl {
     new_node_id: u32,
     nodes: HashMap<u32, Arc<ThoughtNode>>
 }
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct BrainMetadata {
+    pub time_stamp: String,
+    pub owner: String,
+    pub nodes: usize,
+    pub next_node_id: u32,
+}
  
 enum BrainChannelMSG {
     BrainCellCreateMSG { id: u32, tn: Arc<ThoughtNode> },
     BrainCellGetMSG { id: u32, tx: mpsc::Sender<Arc<ThoughtNode>> },
     BrainCellAllocMSG { num: u32, tx: mpsc::Sender<Vec<u32>> },
-    BrainCellNeighber {id: u32, hop: u32, tx: mpsc::Sender<Vec<Link>>}
+    BrainCellNeighber {id: u32, hop: u32, tx: mpsc::Sender<Vec<Link>>},
+    BrainStatsMSG { tx: mpsc::Sender<(usize, u32)> }
 }
 
 impl Brain {
     // go like channel for central brain
     pub fn build(time_stamp: &str, owner: &str) -> Self {
+        Self::build_inner(time_stamp, owner, true)
+    }
 
-        println!("brain build called");
+    pub fn build_quiet(time_stamp: &str, owner: &str) -> Self {
+        Self::build_inner(time_stamp, owner, false)
+    }
+
+    fn build_inner(time_stamp: &str, owner: &str, announce: bool) -> Self {
+        if announce {
+            println!("brain build called");
+        }
         let (tx, rx) = mpsc::channel::<BrainChannelMSG>();
         let mut brain_impl = BrainImpl {new_node_id: 0, nodes: HashMap::new()};
         thread::spawn(move || {
@@ -59,6 +77,9 @@ impl Brain {
                         assert!(hop == 1, "hop is not 1: {}", hop);
                         let _ = tx.send(brain_impl.nodes.get(&id).unwrap().links.clone());
                     }
+                    BrainChannelMSG::BrainStatsMSG {tx} => {
+                        let _ = tx.send((brain_impl.nodes.len(), brain_impl.new_node_id)).unwrap();
+                    }
                 }
             }
         });
@@ -82,6 +103,18 @@ impl Brain {
         self.ch_tx.send(BrainChannelMSG::BrainCellAllocMSG {num, tx}).unwrap();
         rx.recv().unwrap()
     }
+    pub fn metadata(&self) -> BrainMetadata {
+        let (tx, rx) = mpsc::channel::<(usize, u32)>();
+        self.ch_tx.send(BrainChannelMSG::BrainStatsMSG {tx}).unwrap();
+        let (nodes, next_node_id) = rx.recv().unwrap();
+        BrainMetadata {
+            time_stamp: self.time_stamp.clone(),
+            owner: self.owner.clone(),
+            nodes,
+            next_node_id,
+        }
+    }
+
     pub fn get_neighber(&self, id: u32, hop: u32) -> Vec<Link> {
         let (tx, rx) = mpsc::channel::<Vec<Link>>();
         self.ch_tx.send(BrainChannelMSG::BrainCellNeighber {id, hop, tx}).unwrap();
